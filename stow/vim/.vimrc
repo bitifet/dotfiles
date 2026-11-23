@@ -13,6 +13,7 @@
 "
 
 "mapclear
+let g:dotfiles_launch_cwd = getcwd()
 autocmd!
 
 set nocompatible
@@ -43,4 +44,3 @@ so ~/.vim/vimrc_files/ai.vim
 
 " Update help files tags:
 :helptags ~/.vim/doc
-

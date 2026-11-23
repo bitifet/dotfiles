@@ -1,3 +1,6 @@
+-- Preserve the directory Neovim was launched from, even if later configs or
+-- buffer-local directory changes alter the editor's working directory.
+vim.g.dotfiles_launch_cwd = vim.fn.getcwd()
 
 -- General options:
 require("vim-options")

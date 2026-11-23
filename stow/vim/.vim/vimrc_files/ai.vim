@@ -16,7 +16,8 @@
 function! s:AgentPWithSave() range
   silent! update
   "execute a:firstline . "," . a:lastline . "!agentp --defer 2 --qa $(ocmux)"
-  execute a:firstline . "," . a:lastline . "!agentp --qa $(ocmux)"
+  let l:launch_cwd = get(g:, 'dotfiles_launch_cwd', getcwd())
+  execute a:firstline . "," . a:lastline . "!cd " . shellescape(l:launch_cwd) . " && agentp --qa $(ocmux)"
   silent! update
 endfunction
 

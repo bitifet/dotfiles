@@ -1,27 +1,21 @@
 local M = {}
 
 local terminal_win = nil -- Store floating window ID
+local terminal_dir = nil -- Directory selected when the screen session is created
 local screen_session = "nvim_" .. vim.fn.getpid()
 
-function M.toggle_persistent_terminal()
+local function buffer_directory()
   local bufname = vim.api.nvim_buf_get_name(0)  -- Get buffer name
   local filetype = vim.bo.filetype  -- Get current buffer's filetype
-  local dir
-
   if filetype == "netrw" then
-    dir = vim.b.netrw_curdir or vim.fn.getcwd()  -- Use netrw current directory or working directory
+    return vim.b.netrw_curdir or vim.fn.getcwd()
   elseif bufname == "" then
-    dir = vim.fn.getcwd()  -- Use working directory for unnamed buffers
-  else
-    dir = vim.fn.fnamemodify(bufname, ":h")  -- Extract directory from file path
+    return vim.fn.getcwd()
   end
+  return vim.fn.fnamemodify(bufname, ":p:h")
+end
 
-  if terminal_win and vim.api.nvim_win_is_valid(terminal_win) then
-    vim.defer_fn(function()
-      vim.api.nvim_win_close(terminal_win, true)
-      terminal_win = nil
-    end, 100)
-  else
+local function open_terminal(dir)
     local buf = vim.api.nvim_create_buf(false, true)
     local opts = {
       relative = "editor",
@@ -51,10 +45,52 @@ function M.toggle_persistent_terminal()
 
 
     -- Start or attach to a persistent 'screen' session in the current directory
-    vim.fn.termopen("cd " .. dir .. " && screen -UdRR " .. screen_session .. "; exit")
+    vim.fn.termopen("cd " .. vim.fn.shellescape(dir) .. " && screen -UdRR " .. screen_session .. "; exit")
 
     vim.cmd("startinsert")
+end
+
+local function screen_session_exists()
+  local output = vim.fn.system("screen -ls " .. vim.fn.shellescape(screen_session))
+  return string.find(output, screen_session, 1, true) ~= nil
+end
+
+function M.toggle_persistent_terminal()
+  if terminal_win and vim.api.nvim_win_is_valid(terminal_win) then
+    vim.api.nvim_win_close(terminal_win, true)
+    terminal_win = nil
+    return
   end
+
+  -- A detached session is still the same terminal; an exited session is not.
+  if terminal_dir and not screen_session_exists() then
+    terminal_dir = nil
+  end
+
+  -- Reopen the existing screen session in its original directory without
+  -- asking for a new directory choice.
+  if terminal_dir then
+    open_terminal(terminal_dir)
+    return
+  end
+
+  local launch_dir = vim.g.dotfiles_launch_cwd or vim.fn.getcwd()
+  local current_dir = buffer_directory()
+  local choices = {
+    { path = launch_dir, label = "Launch directory: " .. launch_dir },
+    { path = current_dir, label = "Current buffer directory: " .. current_dir },
+  }
+  vim.ui.select(choices, {
+    prompt = "Open persistent terminal at:",
+    format_item = function(choice)
+      return choice.label
+    end,
+  }, function(choice)
+    if choice then
+      terminal_dir = choice.path
+      open_terminal(terminal_dir)
+    end
+  end)
 end
 vim.api.nvim_set_keymap("n", "<F12>", ":lua require'custom.persistent_terminal'.toggle_persistent_terminal()<CR>", { noremap = true, silent = true })
 vim.api.nvim_set_keymap("t", "<F12>", "<C-\\><C-n>:lua require'custom.persistent_terminal'.toggle_persistent_terminal()<CR>", { noremap = true, silent = true })
@@ -77,4 +113,3 @@ end
 vim.api.nvim_create_autocmd("VimLeavePre", { callback = M.check_screen_on_exit })
 
 return M
-
