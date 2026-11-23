@@ -1,0 +1,20 @@
+#!/bin/sh
+# Authenticate to a Tailscale SSH host via QR code, then connect normally.
+
+if [ "$#" -eq 0 ]; then
+    echo "Usage: tssh [ssh options] destination [command ...]" >&2
+    exit 2
+fi
+
+# Quote each argument for the shell command qrcat executes. In particular,
+# preserve spaces and shell metacharacters in destinations and remote commands.
+quoted_args=
+for arg do
+    escaped=$(printf '%s' "$arg" | sed "s/'/'\\\\''/g")
+    if [ -n "$quoted_args" ]; then
+        quoted_args="$quoted_args "
+    fi
+    quoted_args="$quoted_args'$escaped'"
+done
+
+qrcat -c "ssh $quoted_args true 2>&1" && ssh "$@"

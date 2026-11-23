@@ -2,6 +2,7 @@
 set -o vi
 
 alias less="less -R"
+alias npmpublish='qrcat -c "npm login && npm publish"'
 
 # lsd - ls downloads:
 alias lsd="ls -lht ~/Baixades/ | head"

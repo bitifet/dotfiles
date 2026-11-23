@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# npm global packages (agentp, carlino, etc.)
+# npm global packages (agentp, carlino, qrcat, etc.)
 # Run this whenever you install a new Node version via nvm.
 
 CATEGORY="npm-globals"
-DESCRIPTION="npm global packages (agentp, carlino)"
+DESCRIPTION="npm global packages (agentp, carlino, qrcat)"
 
 install() {
     # Load nvm if available
@@ -20,5 +20,6 @@ install() {
 
     npm install -g agentp
     npm install -g carlino
+    npm install -g qrcat
     ok "Global npm packages installed"
 }
