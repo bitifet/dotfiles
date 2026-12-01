@@ -3,9 +3,6 @@
 //
 
 keybinds clear-defaults=true {
-    locked {
-        bind "Ctrl g" { SwitchToMode "normal"; }
-    }
     pane {
         bind "left" { MoveFocus "left"; }
         bind "down" { MoveFocus "down"; }
@@ -132,33 +129,54 @@ keybinds clear-defaults=true {
             SwitchToMode "locked"
         }
     }
+    normal {
+
+        // Tabs (Move):
+        bind "Alt left" { MoveTab "left"; }
+        bind "Alt right" { MoveTab "right"; }
+        bind "Alt h" { MoveTab "left"; }
+        bind "Alt l" { MoveTab "right"; }
+
+        // Panes (Change foucs):
+        // ...and continue:
+        bind "Ctrl left" { MoveFocus "left"; }
+        bind "Ctrl down" { MoveFocus "down"; }
+        bind "Ctrl up" { MoveFocus "up"; }
+        bind "Ctrl right" { MoveFocus "right"; }
+        // ...and return to locked mode:
+        bind "Ctrl h" { MoveFocus "left"; SwitchToMode "locked"; }
+        bind "Ctrl j" { MoveFocus "down"; SwitchToMode "locked"; }
+        bind "Ctrl k" { MoveFocus "up"; SwitchToMode "locked"; }
+        bind "Ctrl l" { MoveFocus "right"; SwitchToMode "locked"; }
+
+        // Tabs and panes:
+        bind "Ctrl [" { PreviousSwapLayout; SwitchToMode "locked"; }
+        bind "Ctrl ]" { NextSwapLayout; SwitchToMode "locked"; }
+    }
+    locked {
+        bind "Ctrl g" { SwitchToMode "normal"; }
+        bind "Ctrl p" { NewPane; }
+        bind "Ctrl t" { NewTab; }
+
+        // Tabs:
+        bind "Ctrl h" { GoToPreviousTab; }
+        bind "Ctrl l" { GoToNextTab; }
+        bind "Ctrl left" { GoToPreviousTab; }
+        bind "Ctrl right" { GoToNextTab; }
+    }
     shared_among "normal" "locked" {
+
         // Panes:
-        bind "Alt left" { MoveFocus "left"; }
-        bind "Alt down" { MoveFocus "down"; }
-        bind "Alt up" { MoveFocus "up"; }
-        bind "Alt right" { MoveFocus "right"; }
         bind "Alt +" { Resize "Increase"; }
         bind "Alt -" { Resize "Decrease"; }
         //bind "Alt =" { Resize "Increase"; }
 
         // Tabs and panes:
-        bind "Alt y" { GoToPreviousTab; }
-        bind "Alt o" { GoToNextTab; }
-        bind "Alt u" { MoveFocus "left"; }
-        bind "Alt i" { MoveFocus "right"; }
-
-        bind "Ctrl y" { MoveTab "left"; }
-        bind "Ctrl o" { MoveTab "right"; }
-
-        bind "Alt [" { PreviousSwapLayout; }
-        bind "Alt ]" { NextSwapLayout; }
         bind "Alt f" { ToggleFloatingPanes; }
         // bind "Alt h" { MoveFocusOrTab "left"; }
         //bind "Alt j" { MoveFocus "down"; }
         //bind "Alt k" { MoveFocus "up"; }
         // bind "Alt l" { MoveFocusOrTab "right"; }
-        bind "Alt n" { NewPane; }
     }
     shared_except "locked" "renametab" "renamepane" {
         bind "Ctrl g" { SwitchToMode "locked"; }
