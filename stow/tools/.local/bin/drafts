@@ -7,6 +7,7 @@ case "${1:-}" in
     --help|-h)
         cat <<'EOF'
 Usage: drafts [PATTERN [OFFSET]]
+       drafts -n|--new FILENAME
 
 Without arguments:
     Creates today's draft directory, removes empty daily
@@ -16,6 +17,10 @@ With a pattern:
     Searches for files directly inside daily draft directories and prints
     the matching file's absolute path. OFFSET is zero-based: 0 (the default)
     selects the most recent match, 1 the next most recent, and so on.
+
+With -n or --new:
+    Creates today's draft directory if needed and prints the path to a
+    hypothetical new file there. The file itself is not created.
 
     Matching is case-insensitive and supports glob wildcards.
     Hidden files are excluded.
@@ -32,6 +37,7 @@ Examples:
     drafts notes.txt
     drafts notes
     drafts notes 1
+    drafts -n foo.md
     drafts '*.sql'
     drafts 'backup*2026'
     FILE=$(drafts notes) && nvim "$FILE"
@@ -44,6 +50,31 @@ EOF
         exit 0
         ;;
 esac
+
+create_today_dir() {
+    TODAY=$(date +%Y%m%d)
+    YYYY=${TODAY:0:4}
+    MM=${TODAY:4:2}
+    DRAFTS_TODAY="${DRAFTS_BASE}/${YYYY}/${MM}/${TODAY}"
+
+    # Cleanup empty directories from previous runs.
+    find "$DRAFTS_BASE"/2* \
+        -mindepth 2 -maxdepth 2 -type d -empty \
+        -delete 2>/dev/null
+
+    mkdir -p "$DRAFTS_TODAY" || return 1
+    printf '%s\n' "$DRAFTS_TODAY"
+}
+
+if [[ "${1:-}" == -n || "${1:-}" == --new ]]; then
+    if (( $# != 2 )) || [[ -z "$2" || "$2" == */ || "$2" == */* || "$2" == . || "$2" == .. ]]; then
+        echo "Usage: drafts -n|--new FILENAME (filename must not contain '/')" >&2
+        exit 2
+    fi
+    TODAY_DIR=$(create_today_dir) || exit 1
+    printf '%s/%s\n' "$TODAY_DIR" "$2"
+    exit 0
+fi
 
 if (( $# > 2 )); then
     echo "Usage: drafts [PATTERN [OFFSET]]" >&2
@@ -134,17 +165,5 @@ if (( $# > 0 )); then
     exit 1
 fi
 
-# Default mode: create today's directory
-TODAY=$(date +%Y%m%d)
-YYYY=${TODAY:0:4}
-MM=${TODAY:4:2}
-DRAFTS_TODAY="${DRAFTS_BASE}/${YYYY}/${MM}/${TODAY}"
-
-# Cleanup empty directories from previous runs
-find "$DRAFTS_BASE"/2* \
-    -mindepth 2 -maxdepth 2 -type d -empty \
-    -delete 2>/dev/null
-
-# Create today's directory
-mkdir -p "$DRAFTS_TODAY" || exit 1
-printf '%s\n' "$DRAFTS_TODAY"
+# Default mode: create today's directory.
+create_today_dir
