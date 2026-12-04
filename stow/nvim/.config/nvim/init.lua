@@ -13,10 +13,19 @@ require("config.lazy")
 require("navigation")
 
 
--- Open the today's drafts directory through drafts script:
-vim.api.nvim_create_user_command('Draft', function()
-  vim.cmd('tabedit ' .. vim.fn.system('drafts'))
-end, {})
+-- Open today's drafts directory, or search for a recent draft by pattern.
+vim.api.nvim_create_user_command('Draft', function(opts)
+  local command = { 'drafts' }
+  if opts.args ~= '' then
+    table.insert(command, opts.args)
+  end
+
+  local path = vim.trim(vim.fn.system(command))
+  if vim.v.shell_error ~= 0 or path == '' then
+    return
+  end
+  vim.cmd('tabedit ' .. vim.fn.fnameescape(path))
+end, { nargs = '?' })
 
 
 
