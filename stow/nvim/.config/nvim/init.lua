@@ -16,8 +16,8 @@ require("navigation")
 -- Open today's drafts directory, or search for a recent draft by pattern.
 vim.api.nvim_create_user_command('Draft', function(opts)
   local command = { 'drafts' }
-  if opts.args ~= '' then
-    table.insert(command, opts.args)
+  for _, argument in ipairs(opts.fargs) do
+    table.insert(command, argument)
   end
 
   local path = vim.trim(vim.fn.system(command))
@@ -25,7 +25,7 @@ vim.api.nvim_create_user_command('Draft', function(opts)
     return
   end
   vim.cmd('tabedit ' .. vim.fn.fnameescape(path))
-end, { nargs = '?' })
+end, { nargs = '*' })
 
 
 

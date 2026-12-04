@@ -6,15 +6,16 @@ DRAFTS_BASE="${HOME}/Drafts"
 case "${1:-}" in
     --help|-h)
         cat <<'EOF'
-Usage: drafts [PATTERN]
+Usage: drafts [PATTERN [OFFSET]]
 
 Without arguments:
     Creates today's draft directory, removes empty daily
     directories from previous runs and prints today's path.
 
 With a pattern:
-    Searches for files directly inside daily draft directories
-    and prints the best matching file's absolute path.
+    Searches for files directly inside daily draft directories and prints
+    the matching file's absolute path. OFFSET is zero-based: 0 (the default)
+    selects the most recent match, 1 the next most recent, and so on.
 
     Matching is case-insensitive and supports glob wildcards.
     Hidden files are excluded.
@@ -30,6 +31,7 @@ Examples:
     cd "$(drafts)"
     drafts notes.txt
     drafts notes
+    drafts notes 1
     drafts '*.sql'
     drafts 'backup*2026'
     FILE=$(drafts notes) && nvim "$FILE"
@@ -43,14 +45,20 @@ EOF
         ;;
 esac
 
-if (( $# > 1 )); then
-    echo "Usage: drafts [PATTERN]" >&2
+if (( $# > 2 )); then
+    echo "Usage: drafts [PATTERN [OFFSET]]" >&2
     exit 2
 fi
 
 # Search mode
 if (( $# > 0 )); then
     PATTERN="$1"
+    OFFSET="${2:-0}"
+    if [[ ! "$OFFSET" =~ ^[0-9]+$ ]]; then
+        echo "OFFSET must be a non-negative integer" >&2
+        exit 2
+    fi
+    OFFSET=$((10#$OFFSET))
     PATTERN_LC="${PATTERN,,}"
 
     shopt -s nullglob
@@ -58,11 +66,15 @@ if (( $# > 0 )); then
 
     DIRS=("$DRAFTS_BASE"/2[0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])
 
-    # Traverse directories in reverse chronological order
+    MATCHES=()
+
+    # Traverse directories in reverse chronological order. Within each day,
+    # preserve the existing match-quality and filename-length preferences.
     for (( i=${#DIRS[@]}-1; i>=0; i-- )); do
-        BEST=""
-        BEST_SCORE=0
-        BEST_LENGTH=0
+        DAY_MATCHES=()
+        DAY_SCORES=()
+        DAY_LENGTHS=()
+        DAY_NAMES=()
 
         for FILE in "${DIRS[i]}"/*; do
             [[ -f "$FILE" ]] || continue
@@ -87,22 +99,38 @@ if (( $# > 0 )); then
                 continue
             fi
 
-            # Prefer higher score, then shorter filename
-            if (( SCORE > BEST_SCORE )) ||
-               (( SCORE == BEST_SCORE && ${#NAME} < BEST_LENGTH )); then
-                BEST="$FILE"
-                BEST_SCORE=$SCORE
-                BEST_LENGTH=${#NAME}
-            fi
+            DAY_MATCHES+=("$FILE")
+            DAY_SCORES+=("$SCORE")
+            DAY_LENGTHS+=("${#NAME}")
+            DAY_NAMES+=("$NAME")
         done
 
-        # Stop at the first directory containing a match
-        if [[ -n "$BEST" ]]; then
-            printf '%s\n' "$BEST"
-            exit 0
-        fi
+        # Pick this day's files in the prior ranking order.
+        while (( ${#DAY_MATCHES[@]} > 0 )); do
+            BEST_INDEX=0
+            for (( j=1; j<${#DAY_MATCHES[@]}; j++ )); do
+                if (( DAY_SCORES[j] > DAY_SCORES[BEST_INDEX] )) ||
+                   { (( DAY_SCORES[j] == DAY_SCORES[BEST_INDEX] )) &&
+                     { (( DAY_LENGTHS[j] < DAY_LENGTHS[BEST_INDEX] )) ||
+                       { (( DAY_LENGTHS[j] == DAY_LENGTHS[BEST_INDEX] )) &&
+                         [[ "${DAY_NAMES[j]}" < "${DAY_NAMES[BEST_INDEX]}" ]]; }; }; }; then
+                    BEST_INDEX=$j
+                fi
+            done
+            MATCHES+=("${DAY_MATCHES[BEST_INDEX]}")
+            unset 'DAY_MATCHES[BEST_INDEX]' 'DAY_SCORES[BEST_INDEX]' \
+                  'DAY_LENGTHS[BEST_INDEX]' 'DAY_NAMES[BEST_INDEX]'
+            DAY_MATCHES=("${DAY_MATCHES[@]}")
+            DAY_SCORES=("${DAY_SCORES[@]}")
+            DAY_LENGTHS=("${DAY_LENGTHS[@]}")
+            DAY_NAMES=("${DAY_NAMES[@]}")
+        done
     done
 
+    if (( OFFSET < ${#MATCHES[@]} )); then
+        printf '%s\n' "${MATCHES[OFFSET]}"
+        exit 0
+    fi
     exit 1
 fi
 
