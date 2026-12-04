@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+
+DRAFTS_BASE="${HOME}/Drafts"
+
+# Help
+case "${1:-}" in
+    --help|-h)
+        cat <<'EOF'
+Usage: drafts [PATTERN]
+
+Without arguments:
+    Creates today's draft directory, removes empty daily
+    directories from previous runs and prints today's path.
+
+With a pattern:
+    Searches for files directly inside daily draft directories
+    and prints the best matching file's absolute path.
+
+    Matching is case-insensitive and supports glob wildcards.
+    Hidden files are excluded.
+
+    Results are prioritized by:
+        1. Most recent daily directory.
+        2. Matching quality (exact, glob, partial).
+        3. Case-sensitive matches over case-insensitive ones.
+        4. Shortest filename.
+        5. Alphabetical order.
+
+Examples:
+    cd "$(drafts)"
+    drafts notes.txt
+    drafts notes
+    drafts '*.sql'
+    drafts 'backup*2026'
+    FILE=$(drafts notes) && nvim "$FILE"
+
+Exit status:
+    0  Success.
+    1  No matching file found or directory creation failed.
+    2  Invalid arguments.
+EOF
+        exit 0
+        ;;
+esac
+
+if (( $# > 1 )); then
+    echo "Usage: drafts [PATTERN]" >&2
+    exit 2
+fi
+
+# Search mode
+if (( $# > 0 )); then
+    PATTERN="$1"
+    PATTERN_LC="${PATTERN,,}"
+
+    shopt -s nullglob
+    export LC_ALL=C
+
+    DIRS=("$DRAFTS_BASE"/2[0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])
+
+    # Traverse directories in reverse chronological order
+    for (( i=${#DIRS[@]}-1; i>=0; i-- )); do
+        BEST=""
+        BEST_SCORE=0
+        BEST_LENGTH=0
+
+        for FILE in "${DIRS[i]}"/*; do
+            [[ -f "$FILE" ]] || continue
+
+            NAME="${FILE##*/}"
+            NAME_LC="${NAME,,}"
+
+            # Evaluate matching quality
+            if [[ "$NAME" == "$PATTERN" ]]; then
+                SCORE=6
+            elif [[ "$NAME_LC" == "$PATTERN_LC" ]]; then
+                SCORE=5
+            elif [[ "$NAME" == $PATTERN ]]; then
+                SCORE=4
+            elif [[ "$NAME_LC" == $PATTERN_LC ]]; then
+                SCORE=3
+            elif [[ "$NAME" == *$PATTERN* ]]; then
+                SCORE=2
+            elif [[ "$NAME_LC" == *$PATTERN_LC* ]]; then
+                SCORE=1
+            else
+                continue
+            fi
+
+            # Prefer higher score, then shorter filename
+            if (( SCORE > BEST_SCORE )) ||
+               (( SCORE == BEST_SCORE && ${#NAME} < BEST_LENGTH )); then
+                BEST="$FILE"
+                BEST_SCORE=$SCORE
+                BEST_LENGTH=${#NAME}
+            fi
+        done
+
+        # Stop at the first directory containing a match
+        if [[ -n "$BEST" ]]; then
+            printf '%s\n' "$BEST"
+            exit 0
+        fi
+    done
+
+    exit 1
+fi
+
+# Default mode: create today's directory
+TODAY=$(date +%Y%m%d)
+YYYY=${TODAY:0:4}
+MM=${TODAY:4:2}
+DRAFTS_TODAY="${DRAFTS_BASE}/${YYYY}/${MM}/${TODAY}"
+
+# Cleanup empty directories from previous runs
+find "$DRAFTS_BASE"/2* \
+    -mindepth 2 -maxdepth 2 -type d -empty \
+    -delete 2>/dev/null
+
+# Create today's directory
+mkdir -p "$DRAFTS_TODAY" || exit 1
+printf '%s\n' "$DRAFTS_TODAY"
